@@ -1,8 +1,8 @@
 ---
 title: "Nessus Authenticated VA Scanning — Field Notes"
 date: 2026-11-27
-categories: [Field Notes, VAPT]
-tags: [vapt, authenticated-scan, nessus, vulnerability-assessment, linux, windows, firewall, router, database]
+categories: [Field Notes, Vulnerability Assessment]
+tags: [va, authenticated-scan, nessus, vulnerability-assessment, linux, windows, firewall, router, database]
 description: Practical field notes for setting up authenticated Nessus scans across Linux, Windows, Firewalls, Routers, and Databases. Based on real-world engagement experience covering 200+ devices.
 ---
 

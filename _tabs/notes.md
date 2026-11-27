@@ -117,7 +117,7 @@ Follow the RFC 3227 order of volatility during live response:
 
 Check out in-depth walkthroughs and writeups in these categories:
 
-* 📄 **[Real-World Guide: Authenticated VA Across Firewalls & Restricted Networks](/posts/authenticated-va-firewall-methodology/)** — Complete methodology for credentialed vulnerability assessments, network rules, and troubleshooting scan failures.
+* 📄 **[Nessus Authenticated VA Scanning — Field Notes](/posts/nessus-authenticated-va-scanning/)** — Practical notes for setting up authenticated Nessus scans across Linux, Windows, Firewalls, Routers, and Databases.
 
 ---
 
