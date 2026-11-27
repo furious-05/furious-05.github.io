@@ -75,14 +75,6 @@ Credentialed checks : yes, as 'username' via ssh
 
 - Use a **local administrator account** — a user with full local admin privileges.
 - Quick check: the account must be able to access `\\<server-ip>\ADMIN$` over SMB.
-- **If using a local account**, you must disable Windows UAC remote token filtering on the target:
-
-```powershell
-# Run on the target server — allows local admin full token over network
-reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" `
-    /v LocalAccountTokenFilterPolicy /t REG_DWORD /d 1 /f
-```
-
 - In Nessus, leave the domain field blank for standalone servers.
 
 ### Port Requirements
@@ -106,19 +98,6 @@ Test-NetConnection -ComputerName <target-ip> -Port 445
 ```
 
 All three should return `TcpTestSucceeded : True`.
-
-### Additional Host Requirements
-
-- **Remote Registry service** must be running on the target:
-  ```powershell
-  # On the target server
-  Set-Service -Name RemoteRegistry -StartupType Automatic
-  Start-Service -Name RemoteRegistry
-  ```
-- **File and Printer Sharing** (SMB) must be allowed through Windows Firewall:
-  ```powershell
-  Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing"
-  ```
 
 ### Verify Authentication Succeeded
 
@@ -225,6 +204,13 @@ Database scanning in Nessus works differently from OS scanning. Nessus connects 
    - **Database port** (e.g., 1521 for Oracle, 1433 for MSSQL)
    - **Instance name / SID** (where applicable)
 
+### Account Privileges Required
+
+According to Tenable documentation, full vulnerability and compliance auditing requires high-privileged database accounts:
+
+- **Oracle Database:** **`SYSDBA`** privilege (select `SYSDBA` as the authentication type in Nessus). Standard `DBA` or lower-privileged accounts cannot query restricted system tables and will result in incomplete checks.
+- **Microsoft SQL Server:** The **`sa`** account or an account assigned the **`sysadmin`** server-level role. Lower privileges prevent full evaluation of server configurations and security policies.
+
 ### Port Requirements
 
 | Database | Default Port | Protocol |
@@ -301,17 +287,3 @@ sudo yum install nmap-ncat
 | Firewall/Router | **19506** | `Credentialed checks : yes` |
 | Oracle DB | **91825** | Plugin present in results |
 | SQL Server | **91827** | Plugin present in results |
-
-### Step 3 — Common Failures and Fixes
-
-| Symptom | Likely Cause | Fix |
-| :--- | :--- | :--- |
-| Windows — Plugin 21745 triggered | Authentication failed | Verify credentials, check if account is locked/expired |
-| Windows — SMB login OK but no registry data | UAC remote token filtering active | Set `LocalAccountTokenFilterPolicy = 1` |
-| Windows — WMI checks empty | Dynamic RPC ports blocked on firewall | Allow TCP 49152–65535 from scanner, or enable RPC inspection |
-| Windows — RemoteRegistry check fails | Service is stopped | Start `RemoteRegistry` service on target |
-| Linux — Scan very slow or hangs | Shell `PS1` prompt is fewer than 4 characters | Set `PS1` to a 4+ character value in `.bashrc` |
-| Linux — Partial results only | Non-privileged account without sudo | Add sudo access for the scan user |
-| Firewall — All compliance checks `NOT RUN` | Account lacks admin privilege | Use admin-level account; for Cisco use privilege 15 |
-| Database — Plugin 91825/91827 absent | DB port blocked or wrong credentials | Check port reachability and credential correctness |
-| SNMP scan — No results | ACL on device blocking scanner IP | Whitelist scanner IP in device SNMP ACL |
