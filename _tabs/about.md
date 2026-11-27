@@ -1,15 +1,15 @@
 ---
 title: About
 icon: fas fa-user
-order: 1
+order: 5
 ---
 
 # 👋 Hi, I’m Furious5
 
-I’m a **final-year Cybersecurity student** with a passion for **Red Teaming, Forensics, and Threat Hunting**.  
-In Red Team engagements, I especially enjoy **Web Application Security** and **Active Directory misconfigurations and attacks**.
+I’m a **Cybersecurity professional and practitioner** specializing in **Vulnerability Assessment & Penetration Testing (VAPT)**, **Compromise Assessment (CA)**, **Digital Forensics & Incident Response (DFIR)**, and **Active Directory Security**.  
+In my day-to-day work, I focus on identifying critical attack paths, executing authenticated security assessments, hunting advanced threat actor activity, and analyzing digital forensic artifacts.
 
-To improve my skills, I practice on platforms like **Hack The Box (HTB)**, **TryHackMe (TH)**, and participate in **CTFs** to enhance problem-solving and learn new techniques.  
+To sharpen my offensive and defensive skills, I continuously practice on platforms like **Hack The Box (HTB)**, **TryHackMe (TH)**, and compete in global **CTFs**.  
 
 Also… I love ☕ coffee!
 
