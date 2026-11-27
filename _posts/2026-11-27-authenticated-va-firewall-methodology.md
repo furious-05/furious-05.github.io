@@ -1,172 +1,317 @@
 ---
-title: "Real-World Guide: Authenticated Vulnerability Assessment Across Firewalls & Restricted Networks"
+title: "Nessus Authenticated VA Scanning — Field Notes"
 date: 2026-11-27
 categories: [Field Notes, VAPT]
-tags: [vapt, authenticated-scan, firewall, vulnerability-assessment, nessus, red-team]
-description: A practical methodology and operational checklist for performing authenticated vulnerability scans across enterprise firewalls, IDS/IPS, and segmented zones.
+tags: [vapt, authenticated-scan, nessus, vulnerability-assessment, linux, windows, firewall, router, database]
+description: Practical field notes for setting up authenticated Nessus scans across Linux, Windows, Firewalls, Routers, and Databases. Based on real-world engagement experience covering 200+ devices.
 ---
 
-## 🎯 Introduction
+## Overview
 
-In enterprise security assessments, an **Unauthenticated Scan** (external port scan and banner grab) only reveals the surface of an organization's exposure. To accurately assess security posture, identify missing patches, detect outdated software libraries, and uncover insecure local configurations, organizations rely on **Authenticated (Credentialed) Vulnerability Assessments (VA)**.
+An **authenticated (credentialed) Nessus scan** goes far deeper than a port scan. It logs into the target using provided credentials and executes local checks — inspecting patch levels, software inventory, registry settings, and configurations that are simply invisible from the network.
 
-However, in real-world corporate environments, scanning across segmented network zones, internal firewalls (Palo Alto, Fortinet, Check Point), and strict endpoint host firewalls often results in scan timeouts, blocked RPC connections, and credential authentication failures.
+The key rule across all asset types:
 
-This field note outlines the end-to-end methodology, firewall requirements, host prerequisites, and troubleshooting techniques for conducting smooth authenticated vulnerability scans.
+> **If the `Auth Type` column in the Nessus progress bar shows `Fail` — do not stop there.** For databases especially, that column is not the final word. Always verify authentication by looking up the asset-specific plugin ID in the scan results.
 
 ---
 
-## 🧱 Enterprise Firewall Challenges & Architecture
+## 1. Linux & Unix Servers
 
-When running centralized vulnerability scanners (e.g., Tenable Nessus, Qualys Cloud Agent/Scanner, Rapid7 Nexpose/InsightVM), scanners typically sit in a dedicated Management or Security DMZ.
+### Credential Type in Nessus
+**SSH** — Select `SSH` as the credential type.
 
-```text
-[ Scanner Appliance (10.10.50.10) ]
-              │
-    [ Internal Enterprise Firewall ]  <--- State drops, DPI, RPC inspection
-              │
-    ┌─────────┴─────────┐
-    ▼                   ▼
-[ Server Zone ]    [ User / Workstation Zone ]
-(Windows/Linux)     (Strict Host Firewalls / UAC)
+### Account Requirements
+- Any standard user account is fine — **root is not required** to authenticate.
+- However, for **complete and accurate results** (package checks, file permission audits, full configuration review), the account should have sudo/root-level access, or you will get partial results.
+- Use either **username + password** or **SSH private key** (key-based is recommended).
+
+### Port Requirements
+
+| Port | Protocol | Required? |
+| :--- | :--- | :--- |
+| **22** (or custom SSH port, e.g., `2233`, `2222`) | TCP | ✅ Yes — reachable from scanner |
+
+> **If SSH is running on a non-standard port** (like `2233` or `2222`), confirm the exact port with the IT team and configure it in the Nessus credential settings accordingly.
+
+### Connectivity Check
+
+```bash
+# From Linux scanner
+nc -zvw3 <target-ip> 22
+
+# Or test with SSH directly
+ssh username@<target-ip> -p 22
 ```
 
-### 1. The Dynamic RPC Port Challenge
-For Windows targets, scanners use **MSRPC (Microsoft Remote Procedure Call)** to query system information, installed patches, and the registry.
+### Verify Authentication Succeeded
 
-* **Initial Connection:** Port `TCP 135` (RPC Endpoint Mapper).
-* **Secondary Connection:** The Endpoint Mapper assigns a dynamic, ephemeral high port in the range `TCP 49152 - 65535` (Windows Server 2008+ / Windows Vista+).
-* **Firewall Failure Mode:** If the intermediate firewall allows port 135 but blocks high ephemeral ports, the scanner cannot establish the secondary connection, leading to scan timeouts and failed credential checks.
+After the scan, check **Plugin ID 19506 (Nessus Scan Information)**. The output should contain:
 
-#### Solutions:
-1. **Enable RPC Inspection / ALG:** Enterprise firewalls (e.g., Palo Alto Networks App-ID `ms-rpc`, Fortinet MSRPC helper) dynamically track the RPC Endpoint Mapper session and open the negotiated high port pinhole automatically.
-2. **Restrict Windows RPC Ephemeral Port Range:** If network policy forbids wide port ranges, pin Windows RPC to a specific static port range via registry:
-   ```powershell
-   # Restrict RPC dynamic ports to 50000-50100
-   reg add HKLM\SOFTWARE\Microsoft\Rpc\Internet /v Ports /t REG_MULTI_SZ /d "50000-50100" /f
-   reg add HKLM\SOFTWARE\Microsoft\Rpc\Internet /v PortsInternetAvailable /t REG_SZ /d "Y" /f
-   reg add HKLM\SOFTWARE\Microsoft\Rpc\Internet /v UseInternetPorts /t REG_SZ /d "Y" /f
-   ```
+```
+Credentialed checks : yes, as 'username' via ssh
+```
 
-### 2. Required Firewall Rules (Matrix)
-
-| Source | Destination | Protocol / Ports | Purpose |
-| :--- | :--- | :--- | :--- |
-| **Scanner IP** | Target Subnets | `TCP 445` | SMB File & Printer Sharing (Admin shares `ADMIN$`, `C$`) |
-| **Scanner IP** | Target Subnets | `TCP 135` | RPC Endpoint Mapper |
-| **Scanner IP** | Target Subnets | `TCP 49152-65535` | RPC Dynamic Ephemeral Ports |
-| **Scanner IP** | Target Subnets | `TCP 5985 / 5986` | WinRM (Alternative/modern credentialed audit) |
-| **Scanner IP** | Target Subnets | `TCP 22` | SSH (Linux / Unix Targets) |
-| **Scanner IP** | Target Subnets | `TCP 161 (UDP)` | SNMP Queries (Network devices, printers) |
-
-> ⚠️ **Firewall Tip:** Ensure SYN Flood protections and TCP session rate limiting on firewalls do not throttle the scanner IP during intensive discovery scans.
+**Other relevant plugins:**
+- **Plugin 141118** — Valid Credentials Provided (SSH login succeeded)
+- **Plugin 102094 / 102095** — Triggered if Nessus used sudo/privilege escalation
 
 ---
 
-## 💻 Windows Host Prerequisites
+## 2. Windows Servers
 
-### 1. Remote UAC (LocalAccountTokenFilterPolicy)
-By default, Windows User Account Control (UAC) strips administrative tokens for local accounts connecting over the network (e.g., via SMB or WMI), granting only standard user privileges even if the user is in the `Administrators` group.
+### Credential Type in Nessus
+**Windows** — Select `Windows` as the credential type.
 
-* For **Domain Accounts** (`DOMAIN\ScannerAdmin`), domain admin or delegated admin rights bypass this restriction automatically.
-* For **Local Accounts** (`.\LocalAdmin`), UAC remote filtering must be disabled on the target:
+### Two Cases
+
+#### Case 1 — Domain Joined Server or Domain Controller
+
+- Use a **Domain Administrator account**.
+- For **Domain Controllers specifically**, a Domain Admin is mandatory — there are no local accounts on a DC to use as an alternative.
+- In Nessus, enter the **domain name** in the domain field along with the credentials.
+
+#### Case 2 — Standalone (Workgroup) Windows Server
+
+- Use a **local administrator account** — a user with full local admin privileges.
+- Quick check: the account must be able to access `\\<server-ip>\ADMIN$` over SMB.
+- **If using a local account**, you must disable Windows UAC remote token filtering on the target:
+
+```powershell
+# Run on the target server — allows local admin full token over network
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" `
+    /v LocalAccountTokenFilterPolicy /t REG_DWORD /d 1 /f
+```
+
+- In Nessus, leave the domain field blank for standalone servers.
+
+### Port Requirements
+
+| Port | Protocol | Required? |
+| :--- | :--- | :--- |
+| **135** | TCP | ✅ Yes — RPC Endpoint Mapper (required for WMI) |
+| **139** | TCP | ✅ Yes — NetBIOS Session (legacy SMB fallback) |
+| **445** | TCP | ✅ Yes — Primary SMB port (authentication + registry access) |
+| **49152–65535** | TCP (Dynamic) | ✅ Yes — RPC dynamic ports used by WMI after port 135 handshake |
+
+> **Important:** Port 135 initiates the RPC session, but WMI then negotiates a **random high port (49152–65535)**. If your intermediate firewall blocks this range, the SMB login may succeed but WMI-based checks will fail. Enable RPC inspection on the firewall or pin the RPC dynamic port range.
+
+### Connectivity Check
+
+```powershell
+# Run from the scanning machine
+Test-NetConnection -ComputerName <target-ip> -Port 135
+Test-NetConnection -ComputerName <target-ip> -Port 139
+Test-NetConnection -ComputerName <target-ip> -Port 445
+```
+
+All three should return `TcpTestSucceeded : True`.
+
+### Additional Host Requirements
+
+- **Remote Registry service** must be running on the target:
   ```powershell
-  # Disable UAC remote restriction for local admin accounts
-  reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System" /v LocalAccountTokenFilterPolicy /t REG_DWORD /d 1 /f
+  # On the target server
+  Set-Service -Name RemoteRegistry -StartupType Automatic
+  Start-Service -Name RemoteRegistry
+  ```
+- **File and Printer Sharing** (SMB) must be allowed through Windows Firewall:
+  ```powershell
+  Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing"
   ```
 
-### 2. Enable Remote Registry Service
-The scanner inspects installed software versions and patch hotfixes via the Windows Registry remotely.
+### Verify Authentication Succeeded
 
-```powershell
-# Set RemoteRegistry service to Automatic and start it
-Set-Service -Name RemoteRegistry -StartupType Automatic
-Start-Service -Name RemoteRegistry
-```
-
-### 3. File & Printer Sharing (SMB)
-Verify that SMBv2/v3 is enabled and not blocked by the Windows Defender Firewall:
-```powershell
-# Enable File and Printer Sharing rule group in Windows Firewall
-Enable-NetFirewallRule -DisplayGroup "File and Printer Sharing"
-```
-
----
-
-## 🐧 Linux / Unix Host Prerequisites
-
-### 1. Dedicated Scanner User & SSH Key
-Create a dedicated user for scanning rather than sharing generic root credentials:
-
-```bash
-# Add scan user
-sudo useradd -m -s /bin/bash scanner_user
-
-# Add authorized SSH public key
-sudo mkdir -p /home/scanner_user/.ssh
-sudo chmod 700 /home/scanner_user/.ssh
-echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5... scanner_key" | sudo tee /home/scanner_user/.ssh/authorized_keys
-sudo chmod 600 /home/scanner_user/.ssh/authorized_keys
-sudo chown -R scanner_user:scanner_user /home/scanner_user/.ssh
-```
-
-### 2. Sudoers Configuration Without TTY
-Vulnerability scanners execute commands in non-interactive batch sessions. If `requiretty` is enabled, the scan will fail:
-
-```bash
-# Place inside /etc/sudoers.d/scanner
-echo "scanner_user ALL=(ALL) NOPASSWD: ALL" | sudo tee /etc/sudoers.d/scanner
-echo "Defaults:scanner_user !requiretty" | sudo tee -a /etc/sudoers.d/scanner
-sudo chmod 440 /etc/sudoers.d/scanner
-```
-
----
-
-## 🔍 Verification & Scan Execution Workflow
-
-```mermaid
-flowchart LR
-    A["1. Pre-Check (Port Reachability)"] --> B["2. Single Target Auth Test"]
-    B --> C["3. Full Subnet Scan"]
-    C --> D["4. Verify Plugin 19506 / Auth Success"]
-```
-
-### Step 1: Pre-Check Network Connectivity
-Before launching a full-scale scan, verify basic port accessibility from the scanner host:
-
-```powershell
-# Windows PowerShell test
-Test-NetConnection -ComputerName 192.168.10.50 -Port 445
-Test-NetConnection -ComputerName 192.168.10.50 -Port 135
-
-# Linux bash test
-nc -zvw3 192.168.10.50 22
-nc -zvw3 192.168.10.50 445
-```
-
-### Step 2: Validate Credential Success in Nessus
-In Tenable Nessus, always check the following informational plugins to verify authenticated access succeeded:
-
-* **Plugin ID 19506 (Nessus Scan Information):** Check the field:
-  * `Credentialed checks : yes`
-* **Plugin ID 21745 (Authentication Failure - Local Checks Not Run):** If this plugin appears, authentication failed or access was denied.
-* **Plugin ID 10394 (Microsoft Windows SMB Log In Possible):** Confirms SMB credentials succeeded.
-* **Plugin ID 24269 (Windows Management Instrumentation (WMI) Available):** Confirms WMI is accessible.
-
----
-
-## 🛠️ Common Troubleshooting Guide
-
-| Issue / Symptom | Root Cause | Solution |
+| Plugin ID | Name | What It Means |
 | :--- | :--- | :--- |
-| **Nessus Plugin 21745 Triggered** | Incorrect password, disabled account, or expired domain credentials | Verify credentials with `net use \\target\ipc$ /u:user pass` |
-| **SMB Login OK, Local Checks Fail** | UAC remote token filtering or `RemoteRegistry` stopped | Set `LocalAccountTokenFilterPolicy = 1` and start `RemoteRegistry` |
-| **Connection Timeouts on Windows** | Dynamic RPC ports blocked by intermediate firewall | Configure RPC Inspection on firewall or restrict RPC port range |
-| **Linux SSH Auth Fails** | `requiretty` enforced in sudoers or Root SSH disabled | Add `Defaults:user !requiretty` in `/etc/sudoers.d/` |
-| **False Positives on Inactive Ports** | Firewall proxying SYN packets (SYN-proxy / fake ACKs) | Disable firewall TCP interception for the scanner IP |
+| **19506** | Nessus Scan Information | Check for `Credentialed checks : yes` |
+| **10394** | SMB Log In Possible | SMB credentials accepted |
+| **10400** | SMB Registry Remotely Accessible | Full registry access — deep scan confirmed |
+| **24269** | WMI Available | WMI checks are running successfully |
+| **24786** | Scan Not Performed with Admin Privileges | ⚠️ Login worked but account lacks admin rights |
+| **21745** | OS Security Patch Assessment Failed | ❌ Authentication failed entirely |
 
 ---
 
-## 🎯 Summary
+## 3. Firewalls (Cisco ASA, Palo Alto, FortiGate)
 
-Authenticated vulnerability assessments are essential for accurate vulnerability prioritization and risk management. By ensuring proper firewall rules (especially for dynamic RPC), configuring remote registry and UAC token policies on Windows, and establishing non-interactive sudo access on Linux, security teams can conduct seamless, high-fidelity security audits without disrupting operations.
+### Credential Type in Nessus
+**SSH** — Firewalls are treated very similarly to Linux from a Nessus credential perspective.
+
+### Account Requirements
+- SSH access with an **admin-level account** is required.
+- A standard read-only user will result in incomplete checks — many configuration commands require elevated privilege.
+- **Cisco ASA:** Account must be privilege level 15 (or use an enable password).
+- **Palo Alto:** Admin account with read access to configuration and operational commands.
+- **FortiGate:** Admin account with `super_admin` profile or equivalent.
+
+### Port Requirements
+
+| Port | Protocol | Required? |
+| :--- | :--- | :--- |
+| **22** (or custom SSH management port) | TCP | ✅ Yes — reachable from scanner |
+
+> There must be no network-level blockage between the scanner and the firewall's management interface on port 22. Many firewalls only allow SSH from specific management subnets — ensure the scanner IP is whitelisted.
+
+### Connectivity Check
+
+```bash
+# From scanner
+nc -zvw3 <firewall-mgmt-ip> 22
+
+# Or
+ssh admin@<firewall-mgmt-ip>
+```
+
+### Verify Authentication Succeeded
+
+- Check **Plugin 19506** for `Credentialed checks : yes`.
+- **Plugin 141118** — Confirms valid SSH credentials were accepted.
+- If compliance checks are configured, go to the **Compliance** tab in results — if all show `NOT RUN`, the account lacked sufficient privilege.
+
+---
+
+## 4. Routers & Network Devices
+
+### Credential Type in Nessus
+**SSH** (preferred) or **SNMP** (fallback)
+
+### Option 1: SSH (Recommended)
+
+If the router supports SSH CLI access, use SSH — it provides the richest scan results.
+
+- Account should have **privilege level 15** (Cisco) or equivalent admin access.
+- SSH must be reachable from the scanner on port 22 (or custom SSH port).
+
+```bash
+# Connectivity check
+nc -zvw3 <router-ip> 22
+ssh admin@<router-ip>
+```
+
+In Nessus: Use `SSH` credential type.
+
+### Option 2: SNMP (When SSH Is Not Available)
+
+If SSH CLI is not available, use SNMP as a fallback.
+
+- **SNMPv2c:** Provide the read-only community string configured on the device.
+- **SNMPv3:** Provide username, security level (`authPriv` or `authNoPriv`), and auth/privacy protocols (SHA/AES recommended).
+- The device must allow SNMP queries from the scanner's IP — check access control lists (ACLs) on the device.
+
+| Port | Protocol | Required? |
+| :--- | :--- | :--- |
+| **161** | UDP | ✅ Yes — SNMP |
+| **22** | TCP | ✅ Yes — if using SSH |
+
+> SNMP-based scans are less thorough than SSH-based scans. SNMP gives inventory and version data, but SSH allows Nessus to run direct configuration checks.
+
+---
+
+## 5. Databases
+
+### How Database Scanning Works
+
+Database scanning in Nessus works differently from OS scanning. Nessus connects to the **database service directly** using database credentials (not the OS account) and runs SQL-level checks.
+
+**Important:** The **`Auth Type: Fail`** shown in the Nessus scan progress bar does **not** mean the database scan failed. The progress bar reflects OS-level authentication. For databases, **always check the specific plugin ID** in the scan results to determine if the database login was successful.
+
+### Setup in Nessus
+
+1. Add the target IP normally.
+2. In **Credentials**, go to the database section and select the database type.
+3. Provide:
+   - **Database username and password**
+   - **Database port** (e.g., 1521 for Oracle, 1433 for MSSQL)
+   - **Instance name / SID** (where applicable)
+
+### Port Requirements
+
+| Database | Default Port | Protocol |
+| :--- | :--- | :--- |
+| **Oracle** | 1521 | TCP |
+| **Microsoft SQL Server** | 1433 | TCP |
+| **MySQL / MariaDB** | 3306 | TCP |
+| **PostgreSQL** | 5432 | TCP |
+
+The database port must be reachable from the scanner.
+
+```bash
+# Connectivity check
+nc -zvw3 <db-server-ip> 1521   # Oracle
+nc -zvw3 <db-server-ip> 1433   # SQL Server
+```
+
+Or on Windows:
+```powershell
+Test-NetConnection -ComputerName <db-server-ip> -Port 1433
+Test-NetConnection -ComputerName <db-server-ip> -Port 1521
+```
+
+### Verify Authentication Succeeded (Plugin IDs)
+
+**Do not rely on the progress bar for databases.** Search these Plugin IDs in the scan results:
+
+| Database | Plugin ID | Plugin Name |
+| :--- | :--- | :--- |
+| **Oracle** | **91825** | Oracle DB Login Possible |
+| **Microsoft SQL Server** | **91827** | Microsoft SQL Server Login Possible |
+
+If the plugin appears with status **Info** in the results → database authentication succeeded.  
+If the plugin is **absent** from the results → authentication failed — recheck credentials, port, and network access.
+
+---
+
+## Troubleshooting Quick Reference
+
+### Step 1 — Verify Port Reachability First
+
+Always confirm ports are open before investigating credentials.
+
+**From Linux:**
+```bash
+nc -zvw3 <target-ip> <port>
+```
+
+**From Windows:**
+```powershell
+Test-NetConnection -ComputerName <target-ip> -Port <port>
+```
+
+**Install connectivity tools if not available:**
+```bash
+# Debian/Ubuntu
+sudo apt install ncat netcat-openbsd
+
+# RHEL/CentOS
+sudo yum install nmap-ncat
+```
+
+```powershell
+# Windows — install Nmap (includes ncat)
+# Or use built-in PowerShell Test-NetConnection
+```
+
+### Step 2 — Credential Verification Checklist
+
+| Asset Type | First Plugin to Check | Expected Result |
+| :--- | :--- | :--- |
+| Linux/Unix | **19506** | `Credentialed checks : yes, as 'user' via ssh` |
+| Windows | **10394 + 10400** | Both present = full access confirmed |
+| Firewall/Router | **19506** | `Credentialed checks : yes` |
+| Oracle DB | **91825** | Plugin present in results |
+| SQL Server | **91827** | Plugin present in results |
+
+### Step 3 — Common Failures and Fixes
+
+| Symptom | Likely Cause | Fix |
+| :--- | :--- | :--- |
+| Windows — Plugin 21745 triggered | Authentication failed | Verify credentials, check if account is locked/expired |
+| Windows — SMB login OK but no registry data | UAC remote token filtering active | Set `LocalAccountTokenFilterPolicy = 1` |
+| Windows — WMI checks empty | Dynamic RPC ports blocked on firewall | Allow TCP 49152–65535 from scanner, or enable RPC inspection |
+| Windows — RemoteRegistry check fails | Service is stopped | Start `RemoteRegistry` service on target |
+| Linux — Scan very slow or hangs | Shell `PS1` prompt is fewer than 4 characters | Set `PS1` to a 4+ character value in `.bashrc` |
+| Linux — Partial results only | Non-privileged account without sudo | Add sudo access for the scan user |
+| Firewall — All compliance checks `NOT RUN` | Account lacks admin privilege | Use admin-level account; for Cisco use privilege 15 |
+| Database — Plugin 91825/91827 absent | DB port blocked or wrong credentials | Check port reachability and credential correctness |
+| SNMP scan — No results | ACL on device blocking scanner IP | Whitelist scanner IP in device SNMP ACL |
