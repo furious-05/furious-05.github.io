@@ -38,12 +38,10 @@ When the vulnerability scanner (e.g., Tenable Nessus, Qualys, Rapid7 InsightVM) 
 * **Linux Target Ports:**
   * `TCP 22` (SSH) — For remote shell execution and package checks.
 
-#### 2. Windows Host Preparation (Credentialed Scan Checklist)
-* **Local Administrator Token Filter:** On standalone workgroup or local admin accounts, UAC strips administrative privileges over remote network connections.
-  * *Registry Fix:* `reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System /v LocalAccountTokenFilterPolicy /t REG_DWORD /d 1 /f`
-* **Remote Registry Service:** Must be running or set to automatic/demand start:
-  * `sc config RemoteRegistry start= auto && sc start RemoteRegistry`
-* **File and Printer Sharing:** Must be enabled on Windows Firewall to open SMB port 445.
+#### 2. Windows Host Requirements (Credentialed Scan Checklist)
+* **Domain-Joined / Domain Controller:** Use a **Domain Administrator** account and specify the domain name in Nessus.
+* **Standalone (Workgroup) Server:** Use a **local administrator** account capable of accessing `\\<server-ip>\ADMIN$` over SMB.
+* **Required Ports:** `TCP 135`, `TCP 139`, `TCP 445`, and dynamic RPC ports (`TCP 49152-65535`).
 
 #### 3. Linux Host Preparation
 * Prefer SSH Key Authentication (`ed25519` or `rsa-4096`) over passwords.

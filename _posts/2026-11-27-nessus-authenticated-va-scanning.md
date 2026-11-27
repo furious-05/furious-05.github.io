@@ -12,7 +12,7 @@ An **authenticated (credentialed) Nessus scan** goes far deeper than a port scan
 
 The key rule across all asset types:
 
-> **If the `Auth Type` column in the Nessus progress bar shows `Fail` — do not stop there.** For databases especially, that column is not the final word. Always verify authentication by looking up the asset-specific plugin ID in the scan results.
+> **Field Observation:** If the `Auth Type` column in the Nessus progress bar shows `Fail` — do not stop there. For databases especially, that column reflects OS-level authentication, not database authentication. Always verify by looking up the asset-specific plugin ID in the scan results.
 
 ---
 
@@ -185,6 +185,11 @@ If SSH CLI is not available, use SNMP as a fallback.
 
 > SNMP-based scans are less thorough than SSH-based scans. SNMP gives inventory and version data, but SSH allows Nessus to run direct configuration checks.
 
+### Verify Authentication Succeeded
+
+- **If using SSH:** Check **Plugin 19506** for `Credentialed checks : yes` and **Plugin 141118** (Valid Credentials Provided).
+- **If using SNMP:** Check **Plugin 19506** and **Plugin 35296** (*SNMP Protocol Version Detection*) to confirm SNMP queries responded.
+
 ---
 
 ## 5. Databases
@@ -193,7 +198,7 @@ If SSH CLI is not available, use SNMP as a fallback.
 
 Database scanning in Nessus works differently from OS scanning. Nessus connects to the **database service directly** using database credentials (not the OS account) and runs SQL-level checks.
 
-**Important:** The **`Auth Type: Fail`** shown in the Nessus scan progress bar does **not** mean the database scan failed. The progress bar reflects OS-level authentication. For databases, **always check the specific plugin ID** in the scan results to determine if the database login was successful.
+**Field Observation:** The `Auth Type: Fail` status shown in the Nessus scan progress bar does **not** mean the database scan failed — in practice, that column reflects OS-level authentication. For databases, **always check the specific plugin ID** in the scan results to confirm whether the database login succeeded.
 
 ### Setup in Nessus
 
@@ -242,9 +247,10 @@ Test-NetConnection -ComputerName <db-server-ip> -Port 1521
 | :--- | :--- | :--- |
 | **Oracle** | **91825** | Oracle DB Login Possible |
 | **Microsoft SQL Server** | **91827** | Microsoft SQL Server Login Possible |
+| **All Databases (Failure)** | **91822** | Database Authentication Failure(s) for Provided Credentials |
 
-If the plugin appears with status **Info** in the results → database authentication succeeded.  
-If the plugin is **absent** from the results → authentication failed — recheck credentials, port, and network access.
+If **91825** or **91827** appears with status **Info** → database authentication succeeded.  
+If **91822** triggers (or the login plugin is absent) → authentication failed — recheck credentials, privileges, port, and network access.
 
 ---
 
