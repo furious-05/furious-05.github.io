@@ -4,6 +4,8 @@ date: 2026-12-10
 categories: [Field Notes, VAPT]
 tags: [vapt, api-security, penetration-testing, owasp-api, idor, rbac, authorization, burp-suite]
 description: Practical field notes and real-world methodology for API penetration testing — covering environment setup, multi-account testing for IDOR/RBAC, endpoint context, and OWASP API checks.
+image:
+  path: /assets/FieldNotes/api-security-banner.webp
 ---
 
 ## Overview
