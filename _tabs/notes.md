@@ -15,7 +15,7 @@ Welcome to my personal cybersecurity field notes repository. This section docume
 
 | Area | Focus Areas | Key Playbooks |
 | :--- | :--- | :--- |
-| [🛡️ **VAPT**](#-vulnerability-assessment--penetration-testing-vapt) | Network, Host, Web & API VAPT | Authenticated VA, API Security Testing, Firewall Traversal |
+| [🛡️ **VAPT**](#-vulnerability-assessment--penetration-testing-vapt) | Network, Host, Web & API VAPT | Authenticated VA, Web & API Pentesting, Firewall Traversal |
 | [🕵️‍♂️ **Compromise Assessment**](#-compromise-assessment-ca) | Proactive Threat Hunting & Triage | Persistence Audits, LOLBins, Lateral Movement Detection |
 | [🚨 **DFIR**](#-digital-forensics--incident-response-dfir) | Forensics & Incident Handling | Evidence Triage, Memory Analysis, Windows Artifacts |
 | [📝 **How to Add Notes**](#-how-to-add-new-notes) | Contribution & Setup | Markdown structure & category guide |
@@ -117,6 +117,7 @@ Check out in-depth walkthroughs and writeups in these categories:
 
 * 📄 **[Nessus Authenticated VA Scanning — Field Notes](/posts/nessus-authenticated-va-scanning/)** — Practical notes for setting up authenticated Nessus scans across Linux, Windows, Firewalls, Routers, and Databases.
 * 📄 **[API Security Testing — Field Notes](/posts/api-security-testing-field-notes/)** — Real-world API pentesting methodology covering environment parity, multi-account IDOR/RBAC testing, endpoint purpose analysis, and OWASP API checks.
+* 📄 **[Web Application Pentesting — Field Notes](/posts/web-application-pentesting-field-notes/)** — Layered loop methodology for web app pentesting covering safe replica setup, unauthenticated discovery, privilege escalation loops, and RCE testing.
 
 ---
 
