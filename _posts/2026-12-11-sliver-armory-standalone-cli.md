@@ -4,6 +4,8 @@ date: 2026-12-11
 categories: [Open Source Contributions, Sliver]
 tags: [open-source, sliver, golang, c2, cli, armory, red-team]
 description: Added standalone CLI support and -y/--yes unattended flags for installing and updating Sliver armory packages without opening the interactive console.
+image:
+  path: /assets/OpenSource/sliver-banner.png
 ---
 
 ## Contribution Details
