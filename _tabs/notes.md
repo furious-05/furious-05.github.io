@@ -118,6 +118,7 @@ Check out in-depth walkthroughs and writeups in these categories:
 * 📄 **[Nessus Authenticated VA Scanning — Field Notes](/posts/nessus-authenticated-va-scanning/)** — Practical notes for setting up authenticated Nessus scans across Linux, Windows, Firewalls, Routers, and Databases.
 * 📄 **[API Security Testing — Field Notes](/posts/api-security-testing-field-notes/)** — Real-world API pentesting methodology covering environment parity, multi-account IDOR/RBAC testing, endpoint purpose analysis, and OWASP API checks.
 * 📄 **[Web Application Pentesting — Field Notes](/posts/web-application-pentesting-field-notes/)** — Layered loop methodology for web app pentesting covering safe replica setup, unauthenticated discovery, privilege escalation loops, and RCE testing.
+* 📄 **[Active Directory Pentesting — Field Notes](/posts/active-directory-pentesting-field-notes/)** — Production-safe AD pentesting methodology covering lockout-safe testing, non-destructive verification, misconfigurations vs. CVEs, and binary-free collection from Linux.
 
 ---
 
