@@ -1,7 +1,7 @@
 ---
 title: About
 icon: fas fa-user
-order: 6
+order: 4
 ---
 
 # 👋 Hi, I’m Furious5
