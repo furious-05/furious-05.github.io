@@ -3,7 +3,7 @@ title: "Sliver — Standalone armory CLI Subcommand & Unattended Flags (PR #2456
 date: 2026-12-11
 categories: [Open Source Contributions, Sliver]
 tags: [open-source, sliver, golang, c2, cli, armory, red-team]
-description: Added standalone CLI access and unattended automation flags (-y/--yes, multi-package install) for Sliver's armory package manager in BishopFox/sliver#2456.
+description: Added standalone CLI support and -y/--yes unattended flags for installing and updating Sliver armory packages without opening the interactive console.
 ---
 
 ## Contribution Details
@@ -13,42 +13,42 @@ description: Added standalone CLI access and unattended automation flags (-y/--y
 | **Tool** | Sliver C2 ([BishopFox/sliver](https://github.com/BishopFox/sliver)) |
 | **Pull Request** | [BishopFox/sliver#2456](https://github.com/BishopFox/sliver/pull/2456) |
 | **Closes Issue** | [BishopFox/sliver#880](https://github.com/BishopFox/sliver/issues/880) |
-| **Status** | Merged (`Dec 11, 2026`) |
-| **Diff** | 7 files changed (`+225 / -71`) |
+| **Status** | Merged |
 
 ---
 
-## Summary
+## Problem Solved
 
-Added standalone CLI access and unattended automation flags (`-y` / `--yes` and multi-package installation) for `armory` so operators and provisioning workflows (Ansible, Dockerfiles, attack boxes, CI pipelines) can install and update Sliver armory packages directly from the OS shell without starting an interactive console or connecting to a teamserver.
+Previously, installing or updating Sliver `armory` packages required launching the interactive `sliver-client` console and confirming prompts manually. This made it difficult to automate Sliver setup in scripts, Dockerfiles, Ansible playbooks, or attack boxes.
+
+This contribution lets operators run `armory` commands directly from the normal terminal and install or update packages automatically without manual prompts.
 
 ---
 
-## Key Changes
+## What Was Changed
 
-### 1. Standalone `sliver-client armory` CLI Subcommand
+### 1. Standalone `sliver-client armory` Command
 - **Files:** `client/cli/armory.go`, `client/cli/cli.go`
-- Registered `armory` directly on `sliver-client`'s root command (reusing `armory.Commands(con)` with `GroupID` cleared), allowing all armory operations (`install`, `update`, `search`, `info`, `add`, `rm`, `refresh`, etc.) to run directly from the shell.
+- Exposed `armory` directly on `sliver-client` so commands like `install`, `update`, `search`, `info`, `add`, `rm`, and `refresh` work straight from the OS shell without opening the Sliver console or connecting to a teamserver.
 
-### 2. Unattended `-y` / `--yes` & Multi-Package Support
+### 2. Unattended `-y` / `--yes` & Multi-Package Install
 - **Files:** `client/command/armory/commands.go`, `client/command/armory/install.go`, `client/command/armory/update.go`
-- Updated `armory install` from `cobra.RangeArgs(0, 1)` to `cobra.ArbitraryArgs` so multiple packages or bundles can be installed in one command.
-- Added `-y` / `--yes` to `armory install`: skips overwrite prompts and the `all` TUI confirmation (`forms.Confirm`), and fails fast with an explicit error before refreshing remote indexes if passed with zero package arguments.
-- Propagated non-interactive mode into package, dependency, and bundle resolution (`resolvePackageForCommand` / `buildInstallListWithOptions`) so ambiguous multi-armory command matches fail with a `--armory` disambiguation error instead of hanging on `forms.Select`.
-- Added `-y` / `--yes` to `armory update`: automatically applies all available updates instead of blocking on `forms.ArmoryUpdateForm`.
+- **Install multiple packages at once:** Updated `armory install` to accept multiple package or bundle names in a single command instead of just one.
+- **Skip confirmation prompts (`-y` / `--yes`):** Added `-y` / `--yes` to `armory install` and `armory update` so automated scripts don't get stuck waiting on interactive prompts or TUI screens.
+- **Safe failure on ambiguity:** In non-interactive mode, if no package is given or if multiple armories provide the same package name, the command fails cleanly with a clear error message instead of hanging.
 
 ### 3. Unit Tests
 - **Files:** `client/cli/armory_test.go`, `client/command/armory/install_test.go`
-- Added unit tests covering root CLI wiring, multi-argument `install` validation, `-y` / `--yes` flags on `install` and `update`, and non-interactive ambiguity rejection.
+- Added unit tests for the new CLI command, multi-package installs, `-y` / `--yes` flags, and error handling when package names conflict.
 
 ---
 
 ## Example Usage
 
 ```bash
-# Install multiple armory packages unattended from the OS shell
+# Install multiple armory packages directly from the terminal without prompts
 sliver-client armory install -y rubeus seatbelt
 
-# Update all installed armory packages unattended
+# Update all installed armory packages automatically
 sliver-client armory update -y
 ```
