@@ -40,6 +40,11 @@ Always request separate test accounts before testing starts:
 - This ensures you have valid request structures, custom headers, query parameters, and nested JSON payloads from day one instead of guessing schema formats.
 - Base URLs and all active API versions (e.g., `/api/v1/`, `/api/v2/`).
 
+### 1.4 Hosted UAT / Frontend Web Access (Verify Real Impact)
+- **Request access to the connected UAT/staging web application** alongside the API (for example, if a Swagger API is hosted on one port/URL and the frontend web app is running on port `8080`, ask for the web URL as well).
+- **Why:** Even when an API returns `200 OK` on a `POST`/`PUT`/`PATCH`/`DELETE` call, you need to confirm whether those changes **actually persist and reflect in the live application UI** (e.g., a modified user role, approved transaction, updated profile, or injected Stored XSS payload).
+- Checking the connected web UI turns raw API responses into **concrete, high-impact findings** with clear proof of business impact.
+
 ---
 
 ## 2. Think From a Real-World Perspective (Endpoint Purpose)
