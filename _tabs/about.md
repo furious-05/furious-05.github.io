@@ -45,6 +45,7 @@ Also… I love ☕ coffee!
 
 ## 🔹 Projects
 
+-  **[ShadowHorn](https://github.com/ShadowHorn-io/ShadowHorn)** ([Website](https://shadowhorn-io.github.io/)) — Free, self-hosted, open-source OSINT & Cyber Threat Intelligence (CTI) platform combining 8 OSINT collectors, 6 CTI feeds (VirusTotal, Shodan, AbuseIPDB, AlienVault OTX, abuse.ch, NVD), AI correlation, interactive graphs, and executive reporting.  
 -  **Digital Wallet** — Developed a C++ based digital wallet with streamlined fund transfer and transaction tracking functionalities.  
 -  **GUI-Based Network Monitoring System** — Designed a GUI Network Monitoring System using C# with user-friendly graphical interfaces for exploring network functionalities.  
 -  **Blockchain Implementation** — Developed a Java-based blockchain with user authentication, transaction tracking, and dynamic coin rate fluctuation. Collaborative effort with **Radeel, Muhammad Abdullah, and Husnain Tahir**.  
